@@ -233,7 +233,7 @@ export function PricingPreview({ pricing, weather, distance }: PricingPreviewPro
           {pricing.minimumApplied && (
             <div>
               <span className="font-medium text-foreground">Minimum applied:</span>{' '}
-              The food subtotal was adjusted to meet the $1,500 minimum event threshold. This covers fixed costs including truck transport, generator, setup/breakdown, and dedicated staffing regardless of guest count.
+              The food subtotal was adjusted to meet the $1,000 minimum event threshold. This covers fixed costs including truck transport, generator, setup/breakdown, and dedicated staffing regardless of guest count.
             </div>
           )}
 

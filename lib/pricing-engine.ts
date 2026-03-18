@@ -15,7 +15,7 @@ import { getHolidayPremium, getDayOfWeekPremium, getSeasonPremium } from './holi
 const TAX_RATE = 0.0925;
 const GRATUITY_RATE = 0.18;
 const OP_FEE_RATE = 0.23;
-const HARD_FLOOR = 1500;
+const HARD_FLOOR = 1000;
 const TRAVEL_FEE_THRESHOLD_MILES = 50;
 const TRAVEL_FEE_PER_MILE = 3.50; // premium market rate per mile
 
