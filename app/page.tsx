@@ -1,65 +1,105 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { EventDetails, PricingResult, WeatherData, DistanceData, MenuRecommendation } from '@/lib/types';
+import { calculatePricing } from '@/lib/pricing-engine';
+import { selectMenu } from '@/lib/menu-selector';
+import { ProposalForm } from '@/components/ProposalForm';
+import { PricingPreview } from '@/components/PricingPreview';
+import { WhatsIncluded } from '@/components/WhatsIncluded';
+
+const DEFAULT_DETAILS: EventDetails = {
+  date: '',
+  time: '17:00',
+  guestCount: 100,
+  location: '',
+  eventType: 'corporate',
+  setting: 'outdoor',
+  taxExempt: false,
+  topSeller1: '',
+  topSeller2: '',
+  topSeller3: '',
+  liteOption: '',
+};
 
 export default function Home() {
+  const [details, setDetails] = useState<EventDetails>(DEFAULT_DETAILS);
+  const [pricing, setPricing] = useState<PricingResult | null>(null);
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [distance, setDistance] = useState<DistanceData | null>(null);
+  const [menu, setMenu] = useState<MenuRecommendation | null>(null);
+
+  // Recalculate pricing whenever details, weather, or distance change
+  useEffect(() => {
+    if (details.guestCount >= 25) {
+      const result = calculatePricing(details, weather, distance);
+      setPricing(result);
+    }
+  }, [details, weather, distance]);
+
+  // Update menu selection when relevant details change
+  useEffect(() => {
+    const m = selectMenu(details, weather);
+    setMenu(m);
+  }, [details, weather]);
+
+  // Fetch weather + distance when location/date change
+  const fetchExternalData = useCallback(async () => {
+    if (!details.location) return;
+
+    try {
+      const distRes = await fetch('/api/distance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: details.location }),
+      });
+      if (distRes.ok) {
+        const distData = await distRes.json();
+        setDistance(distData);
+
+        if (details.date && distData.lat && distData.lng) {
+          const wxRes = await fetch('/api/weather', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              lat: distData.lat,
+              lng: distData.lng,
+              date: details.date,
+            }),
+          });
+          if (wxRes.ok) {
+            const wxData = await wxRes.json();
+            setWeather(wxData);
+          }
+        }
+      }
+    } catch {
+      // Silently fall back to mock data
+    }
+  }, [details.location, details.date]);
+
+  useEffect(() => {
+    if (!details.location) return;
+    const timer = setTimeout(fetchExternalData, 800);
+    return () => clearTimeout(timer);
+  }, [details.location, details.date, fetchExternalData]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+        <div className="lg:col-span-3">
+          <ProposalForm
+            details={details}
+            onChange={setDetails}
+          />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="lg:col-span-2">
+          <div className="lg:sticky lg:top-6 space-y-6">
+            <PricingPreview pricing={pricing} weather={weather} distance={distance} />
+            <WhatsIncluded menu={menu} />
+          </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
